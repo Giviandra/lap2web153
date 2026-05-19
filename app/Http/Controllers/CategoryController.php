@@ -1,34 +1,75 @@
 <?php
+
 namespace App\Http\Controllers;
-use App\Models\Category;
-use Illuminate\Http\Request;
+
+use App\Http\Requests\StoreCategoryRequest;
+use App\Http\Requests\UpdateCategoryRequest;
+use App\Services\CategoryService;
+use Illuminate\Http\JsonResponse;
+
 class CategoryController extends Controller
 {
-    public function index()
+    protected $svc;
+
+    public function __construct(CategoryService $svc)
     {
-        return response()->json(Category::all());
+        $this->svc = $svc;
     }
-    public function store(Request $request)
+
+    public function index(): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string'
+        return response()->json([
+            'status'  => 'success',
+            'data'    => $this->svc->all(),
+            'message' => 'Berhasil menarik semua data Kategori'
         ]);
-        $category = Category::create($validated);
-        return response()->json($category, 201);
     }
-    public function show(Category $category)
+
+    public function store(StoreCategoryRequest $req): JsonResponse
     {
-        return response()->json($category->load('items'));
+        $cat = $this->svc->create($req->validated());
+        return response()->json([
+            'status'  => 'success',
+            'data'    => $cat,
+            'message' => 'Kategori berhasil dibuat'
+        ], 201);
     }
-    public function update(Request $request, Category $category)
+
+    public function show($id): JsonResponse
     {
-        $category->update($request->all());
-        return response()->json($category);
+        try {
+            $cat = $this->svc->find($id);
+            return response()->json([
+                'status'  => 'success',
+                'data'    => $cat,
+                'message' => 'Berhasil menarik satu data kategori'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'data'    => null,
+                'message' => 'Data tidak ditemukan.'
+            ], 404);
+        }
     }
-    public function destroy(Category $category)
+
+    public function update(UpdateCategoryRequest $req, $id): JsonResponse
     {
-        $category->delete();
-        return response()->json(['message' => 'Category deleted successfully']);
+        $cat = $this->svc->update($id, $req->validated());
+        return response()->json([
+            'status'  => 'success',
+            'data'    => $cat,
+            'message' => 'Kategori berhasil diperbarui'
+        ]);
+    }
+
+    public function destroy($id): JsonResponse
+    {
+        $this->svc->delete($id);
+        return response()->json([
+            'status'  => 'success',
+            'data'    => null,
+            'message' => 'Kategori berhasil dihapus'
+        ], 200);
     }
 }
