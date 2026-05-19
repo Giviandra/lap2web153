@@ -2,43 +2,74 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Item;
-use Illuminate\Http\Request;
+use App\Http\Requests\StoreItemRequest;
+use App\Http\Requests\UpdateItemRequest;
+use App\Services\ItemService;
+use Illuminate\Http\JsonResponse;
 
 class ItemController extends Controller
 {
-    public function index()
+    protected $svc;
+
+    public function __construct(ItemService $svc)
     {
-        return response()->json(Item::with('category')->get());
+        $this->svc = $svc;
     }
 
-    public function store(Request $request)
+    public function index(): JsonResponse
     {
-        $validated = $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'name' => 'required|string|max:255',
-            'price' => 'required|integer',
-            'stock' => 'required|integer'
+        return response()->json([
+            'status'  => 'success',
+            'data'    => $this->svc->all(),
+            'message' => 'Berhasil menarik semua data Item'
         ]);
-
-        $item = Item::create($validated);
-        return response()->json($item, 201);
     }
 
-    public function show(Item $item)
+    public function store(StoreItemRequest $req): JsonResponse
     {
-        return response()->json($item->load('category'));
+        $item = $this->svc->create($req->validated());
+        return response()->json([
+            'status'  => 'success',
+            'data'    => $item,
+            'message' => 'Item berhasil dibuat'
+        ], 201);
     }
 
-    public function update(Request $request, Item $item)
+    public function show($id): JsonResponse
     {
-        $item->update($request->all());
-        return response()->json($item);
+        try {
+            $item = $this->svc->find($id);
+            return response()->json([
+                'status'  => 'success',
+                'data'    => $item,
+                'message' => 'Berhasil menarik satu data Item'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'data'    => null,
+                'message' => 'Data tidak ditemukan.'
+            ], 404);
+        }
     }
 
-    public function destroy(Item $item)
+    public function update(UpdateItemRequest $req, $id): JsonResponse
     {
-        $item->delete();
-        return response()->json(['message' => 'Item deleted successfully']);
+        $item = $this->svc->update($id, $req->validated());
+        return response()->json([
+            'status'  => 'success',
+            'data'    => $item,
+            'message' => 'Item berhasil diperbarui'
+        ]);
+    }
+
+    public function destroy($id): JsonResponse
+    {
+        $this->svc->delete($id);
+        return response()->json([
+            'status'  => 'success',
+            'data'    => null,
+            'message' => 'Item berhasil dihapus'
+        ], 200); // Menggunakan 200 agar pesan JSON tetap terbaca oleh client
     }
 }
